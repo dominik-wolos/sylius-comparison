@@ -1,0 +1,66 @@
+services:
+    apache:
+        build:
+            context: .
+            dockerfile: Dockerfile.apache
+        depends_on:
+            mysql:
+                condition: service_healthy
+        environment:
+            APP_ENV: ${APP_ENV:-dev}
+            APP_SECRET: EDITME
+            DATABASE_URL: "mysql://root@mysql/sylius_%kernel.environment%"
+            MAILER_DSN: smtp://mailhog:1025
+            MESSENGER_TRANSPORT_DSN: doctrine://default
+            SYLIUS_MESSENGER_TRANSPORT_MAIN_DSN: doctrine://default
+            SYLIUS_MESSENGER_TRANSPORT_MAIN_FAILED_DSN: doctrine://default?queue_name=main_failed
+            SYLIUS_MESSENGER_TRANSPORT_CATALOG_PROMOTION_REMOVAL_DSN: doctrine://default?queue_name=catalog_promotion_removal
+            SYLIUS_MESSENGER_TRANSPORT_CATALOG_PROMOTION_REMOVAL_FAILED_DSN: doctrine://default?queue_name=catalog_promotion_removal_failed
+            SYLIUS_MESSENGER_TRANSPORT_PAYMENT_REQUEST_DSN: sync://
+            SYLIUS_MESSENGER_TRANSPORT_PAYMENT_REQUEST_FAILED_DSN: sync://
+            PHP_DATE_TIMEZONE: ${PHP_DATE_TIMEZONE:-UTC}
+        volumes:
+            - .:/srv/sylius:rw,cached
+            - ./public:/srv/sylius/public:rw,delegated
+            - public-media:/srv/sylius/public/media:rw
+        ports:
+            - "8085:80"
+
+    mysql:
+        image: mysql:8.4
+        platform: linux/amd64
+        healthcheck:
+            test: '/usr/bin/mysql --execute "SHOW databases;"'
+            timeout: 3s
+            interval: 1s
+            retries: 10
+        environment:
+            MYSQL_ALLOW_EMPTY_PASSWORD: 1
+        cap_add:
+            - SYS_NICE
+        volumes:
+            - mysql-data-apache:/var/lib/mysql:rw
+        ports:
+            - "3309:3306"
+
+    nodejs:
+        image: node:${NODE_VERSION:-22}-alpine
+        user: ${DOCKER_USER:-1000:1000}
+        working_dir: /srv/sylius
+        entrypoint: [ "/bin/sh","-c" ]
+        command:
+            - |
+                yarn install
+                yarn build
+        volumes:
+            - .:/srv/sylius:rw,cached
+            - ./public:/srv/sylius/public:rw,delegated
+
+    mailhog:
+        image: mailhog/mailhog:latest
+        ports:
+            - "8028:8025"
+
+volumes:
+    mysql-data-apache:
+    public-media:

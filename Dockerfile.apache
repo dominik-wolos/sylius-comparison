@@ -1,0 +1,53 @@
+FROM php:8.3-apache
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    git \
+    curl \
+    libpng-dev \
+    libonig-dev \
+    libxml2-dev \
+    libzip-dev \
+    libicu-dev \
+    libpq-dev \
+    zip \
+    unzip \
+    && docker-php-ext-configure intl \
+    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd intl zip opcache \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# Enable Apache mod_rewrite
+RUN a2enmod rewrite headers
+
+# Configure Apache DocumentRoot
+ENV APACHE_DOCUMENT_ROOT=/srv/sylius/public
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf
+RUN sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+
+# Configure Apache to allow .htaccess overrides
+RUN echo '<Directory /srv/sylius/public>\n\
+    Options Indexes FollowSymLinks\n\
+    AllowOverride All\n\
+    Require all granted\n\
+</Directory>' > /etc/apache2/conf-available/sylius.conf \
+    && a2enconf sylius
+
+# Install Composer
+COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
+
+# Set working directory
+WORKDIR /srv/sylius
+
+# Copy PHP configuration
+RUN echo 'memory_limit = 512M' >> /usr/local/etc/php/conf.d/docker-php-memlimit.ini
+RUN echo 'max_execution_time = 300' >> /usr/local/etc/php/conf.d/docker-php-maxtime.ini
+RUN echo 'upload_max_filesize = 64M' >> /usr/local/etc/php/conf.d/docker-php-upload.ini
+RUN echo 'post_max_size = 64M' >> /usr/local/etc/php/conf.d/docker-php-post.ini
+
+# Create necessary directories
+RUN mkdir -p /srv/sylius/var /srv/sylius/public
+
+# Set permissions
+RUN chown -R www-data:www-data /srv/sylius
+
+EXPOSE 80
