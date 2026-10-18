@@ -5,10 +5,18 @@ services:
             dockerfile: Dockerfile.frankenphp
         user: ${DOCKER_USER:-1000:1000}
         depends_on:
+            media-permissions:
+                condition: service_completed_successfully
             mysql:
                 condition: service_healthy
+        networks:
+            default:
+            comparison:
+                aliases:
+                    - sylius-frankenphp
         environment:
-            APP_ENV: ${APP_ENV:-dev}
+            APP_ENV: prod
+            APP_DEBUG: 0
             APP_SECRET: EDITME
             DATABASE_URL: "mysql://root@mysql/sylius_%kernel.environment%"
             MAILER_DSN: smtp://mailhog:1025
@@ -20,7 +28,7 @@ services:
             SYLIUS_MESSENGER_TRANSPORT_PAYMENT_REQUEST_DSN: sync://
             SYLIUS_MESSENGER_TRANSPORT_PAYMENT_REQUEST_FAILED_DSN: sync://
             PHP_DATE_TIMEZONE: ${PHP_DATE_TIMEZONE:-UTC}
-            PHP_MEMORY_LIMIT: 512M
+            PHP_MEMORY_LIMIT: 1024M
             SERVER_NAME: :80
             FRANKENPHP_CONFIG: "worker ./public/index.php"
         volumes:
@@ -33,6 +41,12 @@ services:
             - "8083:80"
         working_dir: /app
         command: ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]
+
+    media-permissions:
+        image: alpine:latest
+        command: ["sh", "-c", "mkdir -p /app/public/media && chown -R ${DOCKER_USER:-1000:1000} /app/public/media"]
+        volumes:
+            - public-media:/app/public/media:rw
 
     mysql:
         image: mysql:8.4
@@ -72,3 +86,8 @@ services:
 volumes:
     mysql-data-frankenphp:
     public-media:
+
+networks:
+    comparison:
+        name: sylius-comparison
+        external: true

@@ -7,7 +7,7 @@
 
 /etc/build/*
 !/etc/build/.gitignore
-
+/locust/results
 /drivers/
 
 /docker-compose.override.yaml

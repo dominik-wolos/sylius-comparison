@@ -1,0 +1,17 @@
+services:
+    locust:
+        image: locustio/locust:latest
+        entrypoint: ["locust"]
+        command: ["-f", "/mnt/locust/locustfile.py", "--web-host", "0.0.0.0"]
+        volumes:
+            - ./locust/locustfile.py:/mnt/locust/locustfile.py:ro
+            - ./locust/results:/mnt/locust/results:rw
+        ports:
+            - "8089:8089"
+        networks:
+            - comparison
+
+networks:
+    comparison:
+        name: sylius-comparison
+        external: true

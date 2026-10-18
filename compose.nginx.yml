@@ -1,12 +1,13 @@
 services:
     php:
-        image: ghcr.io/sylius/sylius-php:8.3-fixuid-xdebug-alpine
+        image: ghcr.io/sylius/sylius-php:8.3-alpine
         user: ${DOCKER_USER:-1000:1000}
         depends_on:
             mysql:
                 condition: service_healthy
         environment:
-            APP_ENV: ${APP_ENV:-dev}
+            APP_ENV: prod
+            APP_DEBUG: 0
             APP_SECRET: EDITME
             DATABASE_URL: "mysql://root@mysql/sylius_%kernel.environment%"
             MAILER_DSN: smtp://mailhog:1025
@@ -18,24 +19,22 @@ services:
             SYLIUS_MESSENGER_TRANSPORT_PAYMENT_REQUEST_DSN: sync://
             SYLIUS_MESSENGER_TRANSPORT_PAYMENT_REQUEST_FAILED_DSN: sync://
             PHP_DATE_TIMEZONE: ${PHP_DATE_TIMEZONE:-UTC}
-            XDEBUG_MODE: debug
-            XDEBUG_CONFIG: >-
-                client_host=host.docker.internal
-                client_port=9003
-                log=/dev/stdout
-            PHP_IDE_CONFIG: serverName=sylius
-        extra_hosts:
-            - "host.docker.internal:host-gateway"
         volumes:
             - .:/srv/sylius:rw,cached
             - ./public:/srv/sylius/public:rw,delegated
             - public-media:/srv/sylius/public/media:rw
+            - ./php-nginx.ini:/usr/local/etc/php/conf.d/custom.ini:ro
 
     nginx:
         image: ghcr.io/sylius/sylius-nginx:latest
         depends_on:
             php:
                 condition: service_started
+        networks:
+            default:
+            comparison:
+                aliases:
+                    - sylius-nginx
         volumes:
             - ./public:/srv/sylius/public:ro
             - public-media:/srv/sylius/public/media:ro,nocopy
@@ -80,3 +79,8 @@ services:
 volumes:
     mysql-data-nginx:
     public-media:
+
+networks:
+    comparison:
+        name: sylius-comparison
+        external: true

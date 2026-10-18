@@ -6,8 +6,14 @@ services:
         depends_on:
             mysql:
                 condition: service_healthy
+        networks:
+            default:
+            comparison:
+                aliases:
+                    - sylius-apache
         environment:
-            APP_ENV: ${APP_ENV:-dev}
+            APP_ENV: prod
+            APP_DEBUG: 0
             APP_SECRET: EDITME
             DATABASE_URL: "mysql://root@mysql/sylius_%kernel.environment%"
             MAILER_DSN: smtp://mailhog:1025
@@ -64,3 +70,8 @@ services:
 volumes:
     mysql-data-apache:
     public-media:
+
+networks:
+    comparison:
+        name: sylius-comparison
+        external: true
